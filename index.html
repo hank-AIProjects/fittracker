@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>FitTracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+  :root{--bg:#0e0f11;--bg2:#161719;--bg3:#1e2023;--border:rgba(255,255,255,0.08);--text:#f0f0ee;--muted:#7a7a78;--dim:#3a3a38;--accent:#e8ff6b;--accent2:#ff6b6b;--hotworx:#ff7c3e;--strength:#6bcfff;--active:#a8ff78;--extra:#c084fc;--radius:16px;--radius-sm:10px;}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;min-height:100vh;overscroll-behavior:none;}
+  .top-bar{position:sticky;top:0;z-index:100;background:var(--bg);border-bottom:1px solid var(--border);padding:14px 20px 12px;display:flex;align-items:center;justify-content:space-between;}
+  .top-bar h1{font-size:17px;font-weight:600;letter-spacing:-0.3px;}
+  .streak{font-family:'DM Mono',monospace;font-size:12px;color:var(--accent);background:rgba(232,255,107,0.1);padding:4px 10px;border-radius:99px;border:1px solid rgba(232,255,107,0.2);}
+  .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:var(--bg2);border-top:1px solid var(--border);display:flex;padding-bottom:env(safe-area-inset-bottom,8px);}
+  .nav-btn{flex:1;padding:10px 4px 8px;background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:10px;font-family:'DM Sans',sans-serif;transition:color .2s;}
+  .nav-btn.active{color:var(--accent);}
+  .nav-btn svg{width:22px;height:22px;}
+  .page{display:none;padding:16px 16px 100px;}
+  .page.active{display:block;}
+  .week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:20px;}
+  .day-pill{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg2);}
+  .day-pill.today{border-color:rgba(232,255,107,0.4);background:rgba(232,255,107,0.06);}
+  .day-pill.done-hotworx{border-color:rgba(255,124,62,0.5);background:rgba(255,124,62,0.1);}
+  .day-pill.done-strength{border-color:rgba(107,207,255,0.5);background:rgba(107,207,255,0.1);}
+  .day-pill.done-active{border-color:rgba(168,255,120,0.5);background:rgba(168,255,120,0.1);}
+  .day-pill .d-name{font-size:10px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.05em;}
+  .day-pill .d-dot{width:7px;height:7px;border-radius:50%;background:var(--dim);}
+  .day-pill.done-hotworx .d-dot{background:var(--hotworx);}
+  .day-pill.done-strength .d-dot{background:var(--strength);}
+  .day-pill.done-active .d-dot{background:var(--active);}
+  .stats-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+  .stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+  .stat-card .s-val{font-size:28px;font-weight:600;letter-spacing:-1px;line-height:1;}
+  .stat-card .s-lbl{font-size:12px;color:var(--muted);margin-top:4px;}
+  .stat-card.accent-card{background:rgba(232,255,107,0.07);border-color:rgba(232,255,107,0.2);}
+  .stat-card.accent-card .s-val{color:var(--accent);}
+  .progress-section{margin-bottom:20px;}
+  .prog-label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px;}
+  .prog-label span:last-child{color:var(--accent);font-weight:500;}
+  .prog-track{height:6px;background:var(--bg3);border-radius:99px;overflow:hidden;}
+  .prog-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .6s cubic-bezier(.4,0,.2,1);}
+  .today-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:14px;}
+  .today-card-header{padding:14px 16px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+  .today-card-header .t-title{font-size:15px;font-weight:600;}
+  .type-badge{font-size:11px;font-weight:600;padding:3px 10px;border-radius:99px;text-transform:uppercase;letter-spacing:.05em;}
+  .badge-hotworx{background:rgba(255,124,62,0.15);color:var(--hotworx);}
+  .badge-strength{background:rgba(107,207,255,0.15);color:var(--strength);}
+  .badge-active{background:rgba(168,255,120,0.15);color:var(--active);}
+  .badge-rest{background:rgba(255,255,255,0.05);color:var(--muted);}
+  .ex-row{display:flex;align-items:flex-start;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);}
+  .ex-row:last-child{border-bottom:none;}
+  .ex-check{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--dim);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s;cursor:pointer;margin-top:2px;}
+  .ex-check.checked{background:var(--accent);border-color:var(--accent);}
+  .ex-check svg{width:13px;height:13px;display:none;}
+  .ex-check.checked svg{display:block;}
+  .ex-info{flex:1;min-width:0;}
+  .ex-name{font-size:14px;font-weight:500;line-height:1.3;}
+  .ex-name.done-text{text-decoration:line-through;color:var(--muted);}
+  .ex-detail{font-size:12px;color:var(--muted);margin-top:2px;}
+  .ex-actions{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+  .ex-cal{font-size:11px;color:var(--hotworx);font-family:'DM Mono',monospace;}
+  .howto-btn{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 8px;font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;}
+  .howto-btn svg{width:12px;height:12px;flex-shrink:0;}
+
+  /* ── HOW-TO MODAL ── */
+  .howto-modal{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.88);align-items:flex-end;justify-content:center;}
+  .howto-modal.open{display:flex;}
+  .howto-sheet{width:100%;max-width:520px;background:var(--bg2);border-radius:var(--radius) var(--radius) 0 0;border:1px solid var(--border);border-bottom:none;max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+  .howto-handle{width:36px;height:4px;background:var(--dim);border-radius:99px;margin:12px auto 0;}
+  .howto-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;}
+  .howto-title{font-size:16px;font-weight:600;}
+  .howto-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:22px;line-height:1;padding:2px 6px;}
+
+  /* diagram area */
+  .diag-area{background:var(--bg3);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:16px;display:flex;flex-direction:column;gap:12px;}
+  .diag-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;text-align:center;margin-bottom:4px;}
+  .diag-frame{background:#1a1c1f;border-radius:var(--radius-sm);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .diag-frame svg{width:100%;height:auto;display:block;}
+  .diag-phases{display:flex;gap:8px;}
+  .diag-phases .diag-frame{flex:1;}
+
+  /* steps & tips */
+  .howto-body-inner{padding:14px 16px;}
+  .steps-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;}
+  .step-row{display:flex;gap:10px;margin-bottom:9px;align-items:flex-start;}
+  .step-num{width:22px;height:22px;border-radius:50%;background:rgba(232,255,107,0.12);border:1px solid rgba(232,255,107,0.25);color:var(--accent);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+  .step-text{font-size:13px;color:var(--text);line-height:1.5;flex:1;}
+  .key-tip{margin:12px 0;background:rgba(232,255,107,0.06);border:1px solid rgba(232,255,107,0.18);border-radius:var(--radius-sm);padding:10px 12px;}
+  .key-tip-label{font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;}
+  .key-tip-text{font-size:13px;color:var(--text);line-height:1.5;}
+  .mistakes-section{margin-bottom:16px;background:rgba(255,107,107,0.06);border:1px solid rgba(255,107,107,0.18);border-radius:var(--radius-sm);padding:10px 12px;}
+  .mistakes-label{font-size:10px;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;}
+  .mistake-row{display:flex;gap:6px;font-size:12px;color:var(--muted);line-height:1.4;margin-bottom:4px;}
+  .mistake-row:last-child{margin-bottom:0;}
+  .mistake-x{color:var(--accent2);font-weight:700;flex-shrink:0;}
+
+  /* extras */
+  .extras-section{margin-bottom:14px;}
+  .extras-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .extras-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+  .extras-total{font-size:12px;color:var(--extra);font-family:'DM Mono',monospace;}
+  .activity-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
+  .act-btn{display:flex;flex-direction:column;align-items:flex-start;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;cursor:pointer;position:relative;text-align:left;}
+  .act-btn.logged{border-color:rgba(192,132,252,0.5);background:rgba(192,132,252,0.08);}
+  .act-btn-icon{font-size:20px;margin-bottom:6px;line-height:1;}
+  .act-btn-name{font-size:13px;font-weight:500;color:var(--text);}
+  .act-btn-cal{font-size:11px;color:var(--muted);margin-top:2px;}
+  .act-btn-count{position:absolute;top:8px;right:8px;background:var(--extra);color:#0e0f11;font-size:10px;font-weight:700;font-family:'DM Mono',monospace;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .act-logged-list{display:flex;flex-direction:column;gap:6px;}
+  .act-logged-row{display:flex;align-items:center;justify-content:space-between;background:rgba(192,132,252,0.07);border:1px solid rgba(192,132,252,0.2);border-radius:var(--radius-sm);padding:8px 12px;}
+  .act-logged-left{display:flex;align-items:center;gap:8px;}
+  .act-logged-icon{font-size:16px;line-height:1;}
+  .act-logged-cal{font-size:12px;color:var(--extra);font-family:'DM Mono',monospace;}
+  .act-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 4px;}
+  .custom-act-row{display:flex;gap:8px;margin-top:8px;}
+  .custom-act-row input{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;}
+  .custom-act-row button{background:rgba(192,132,252,0.15);color:var(--extra);border:1px solid rgba(192,132,252,0.3);border-radius:var(--radius-sm);padding:10px 14px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .complete-btn{width:calc(100% - 32px);margin:12px 16px;padding:14px;border-radius:var(--radius-sm);background:var(--accent);color:#0e0f11;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;border:none;cursor:pointer;}
+  .complete-btn:disabled{background:var(--dim);color:var(--muted);cursor:default;}
+  .hotworx-note{margin:0 16px 12px;background:rgba(255,124,62,0.08);border:1px solid rgba(255,124,62,0.2);border-radius:var(--radius-sm);padding:8px 12px;font-size:12px;color:var(--hotworx);}
+  .section-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;}
+  .weight-input-row{display:flex;gap:8px;margin-bottom:16px;}
+  .weight-input-row input{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;outline:none;}
+  .weight-input-row button{background:var(--accent);color:#0e0f11;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;border:none;border-radius:var(--radius-sm);padding:12px 18px;cursor:pointer;}
+  .weight-entries{display:flex;flex-direction:column;gap:8px;}
+  .weight-entry{display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;}
+  .weight-entry .w-date{font-size:13px;color:var(--muted);}
+  .weight-entry .w-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:500;}
+  .w-delta{font-size:12px;font-family:'DM Mono',monospace;}
+  .delta-down{color:var(--active);}
+  .delta-up{color:var(--accent2);}
+  .plan-day-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;}
+  .plan-day-header{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;}
+  .plan-day-header .p-day{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .plan-day-header .p-title{font-size:14px;font-weight:500;margin-top:2px;}
+  .plan-exercises{border-top:1px solid var(--border);padding:6px 0;display:none;}
+  .plan-exercises.open{display:block;}
+  .plan-ex{padding:8px 16px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,0.04);}
+  .plan-ex:last-child{border-bottom:none;}
+  .plan-ex-text{color:var(--muted);flex:1;}
+  .plan-ex-text strong{color:var(--text);font-weight:500;}
+  .chevron{width:18px;height:18px;color:var(--dim);transition:transform .2s;flex-shrink:0;}
+  .chevron.open{transform:rotate(90deg);}
+  .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--accent);color:#0e0f11;font-size:13px;font-weight:600;padding:10px 20px;border-radius:99px;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap;z-index:400;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="top-bar"><h1>FitTracker</h1><span class="streak" id="streak-badge">0 day streak</span></div>
+<div id="page-today" class="page active"></div>
+<div id="page-plan" class="page"></div>
+<div id="page-weight" class="page"></div>
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="showPage('today',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Today</button>
+  <button class="nav-btn" onclick="showPage('plan',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Plan</button>
+  <button class="nav-btn" onclick="showPage('weight',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Progress</button>
+</nav>
+
+<!-- HOW-TO MODAL -->
+<div class="howto-modal" id="howto-modal" onclick="closeHowTo(event)">
+  <div class="howto-sheet" id="howto-sheet">
+    <div class="howto-handle"></div>
+    <div class="howto-header">
+      <span class="howto-title" id="howto-title"></span>
+      <button class="howto-close" onclick="document.getElementById('howto-modal').classList.remove('open')">✕</button>
+    </div>
+    <div id="howto-body"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── SVG DIAGRAM LIBRARY ──
+// Each exercise has 1–2 SVG diagrams showing start/end positions
+// Stick-figure style: circles for joints, lines for limbs, arcs for movement
+// Colors: #6bcfff = body, #e8ff6b = accent/highlight, #ff7c3e = movement arrow, #f0f0ee = labels
+
+const D = {
+  // shared helpers embedded in each SVG string
+  // person dimensions: head r=10, torso ~40px, limbs ~30px
+};
+
+// Build SVG string for each exercise — two panels: START and END position
+const DIAGRAMS = {
+
+'Dumbbell floor press': `
+<div class="diag-label">Start position (arms bent) → End position (arms extended)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 130" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="110" x2="150" y2="110" stroke="#3a3a38" stroke-width="2"/>
+  <!-- body lying flat --> <rect x="40" y="92" width="80" height="14" rx="7" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- head --> <circle cx="130" cy="92" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- left arm bent up --> <line x1="50" y1="93" x2="35" y2="68" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="35" y1="68" x2="20" y2="80" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- right arm bent up --> <line x1="90" y1="93" x2="105" y2="68" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="68" x2="120" y2="80" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells --> <rect x="12" y="76" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="112" y="76" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- legs bent --> <line x1="45" y1="106" x2="38" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="75" y1="106" x2="68" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- label --> <text x="80" y="125" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">ARMS BENT · ELBOWS ON FLOOR</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 130" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="110" x2="150" y2="110" stroke="#3a3a38" stroke-width="2"/>
+  <!-- body --> <rect x="40" y="92" width="80" height="14" rx="7" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- head --> <circle cx="130" cy="92" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- arms extended up --> <line x1="50" y1="93" x2="42" y2="58" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="90" y1="93" x2="98" y2="58" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells at top --> <rect x="34" y="50" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="90" y="50" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- movement arrows --> <path d="M28 76 Q24 66 36 56" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <path d="M112 76 Q116 66 100 56" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <!-- legs --> <line x1="45" y1="106" x2="38" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="75" y1="106" x2="68" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="125" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">PRESS UP · ARMS STRAIGHT</text>
+</svg></div></div>`,
+
+'Pull-ups': `
+<div class="diag-label">Start (dead hang) → End (chin over bar)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- bar --> <rect x="20" y="18" width="120" height="8" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <!-- arms up straight --> <line x1="60" y1="26" x2="60" y2="48" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="26" x2="100" y2="48" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- hands --> <circle cx="60" cy="24" r="5" fill="#e8ff6b"/>
+  <circle cx="100" cy="24" r="5" fill="#e8ff6b"/>
+  <!-- head --> <circle cx="80" cy="56" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="80" y1="66" x2="80" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- shoulders --> <line x1="60" y1="48" x2="80" y2="72" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="48" x2="80" y2="72" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- legs --> <line x1="80" y1="100" x2="70" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="100" x2="90" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="70" y1="130" x2="68" y2="148" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="90" y1="130" x2="92" y2="148" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="158" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">DEAD HANG · ARMS STRAIGHT</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- bar --> <rect x="20" y="18" width="120" height="8" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <!-- hands at bar --> <circle cx="55" cy="24" r="5" fill="#e8ff6b"/>
+  <circle cx="105" cy="24" r="5" fill="#e8ff6b"/>
+  <!-- head above bar --> <circle cx="80" cy="34" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- arms bent --> <line x1="55" y1="26" x2="65" y2="46" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="26" x2="95" y2="46" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- torso --> <line x1="80" y1="44" x2="80" y2="85" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- shoulders to hands --> <line x1="65" y1="46" x2="80" y2="50" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="95" y1="46" x2="80" y2="50" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- legs --> <line x1="80" y1="85" x2="70" y2="112" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="85" x2="90" y2="112" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="70" y1="112" x2="68" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="90" y1="112" x2="92" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arrow up --> <path d="M118 80 Q122 55 112 30" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="112,26 108,34 116,34" fill="#ff7c3e"/>
+  <text x="80" y="145" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">CHIN OVER BAR · ELBOWS DOWN</text>
+</svg></div></div>`,
+
+'Barbell squats': `
+<div class="diag-label">Standing (start) → Bottom of squat (end)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- barbell across back --> <rect x="30" y="38" width="100" height="7" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <circle cx="30" cy="41" r="7" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <circle cx="130" cy="41" r="7" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <!-- head --> <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso vertical --> <line x1="80" y1="38" x2="80" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms on bar --> <line x1="80" y1="55" x2="50" y2="45" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="110" y2="45" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- legs straight --> <line x1="80" y1="90" x2="65" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="90" x2="95" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="65" y1="125" x2="58" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="95" y1="125" x2="102" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- feet --> <line x1="50" y1="155" x2="66" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="94" y1="155" x2="110" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">STAND TALL · CHEST UP</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- barbell (lower now) --> <rect x="28" y="76" width="104" height="7" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <circle cx="28" cy="79" r="7" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <circle cx="132" cy="79" r="7" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <!-- head forward --> <circle cx="80" cy="60" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso angled --> <line x1="80" y1="70" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms on bar --> <line x1="80" y1="80" x2="50" y2="80" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="80" x2="110" y2="80" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- thighs parallel --> <line x1="80" y1="95" x2="55" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="105" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- lower legs vertical --> <line x1="55" y1="118" x2="52" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="118" x2="108" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- depth indicator --> <line x1="130" y1="118" x2="130" y2="95" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="137" y="110" font-size="8" fill="#e8ff6b" font-family="sans-serif">parallel</text>
+  <!-- knee arrow out --> <path d="M55 118 Q42 125 45 138" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">THIGHS PARALLEL · KNEES OUT</text>
+</svg></div></div>`,
+
+'Barbell deadlift': `
+<div class="diag-label">Setup (hinge) → Lockout (standing)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- bar on floor --> <rect x="35" y="138" width="90" height="8" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <circle cx="35" cy="142" r="12" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <circle cx="125" cy="142" r="12" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <!-- shins vertical --> <line x1="58" y1="142" x2="58" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="102" y1="142" x2="102" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- thighs angled --> <line x1="58" y1="118" x2="76" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="102" y1="118" x2="84" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- torso angled --> <line x1="80" y1="90" x2="95" y2="55" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms to bar --> <line x1="80" y1="72" x2="65" y2="140" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="72" x2="95" y2="140" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- head --> <circle cx="98" cy="46" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- spine straight indicator --> <line x1="110" y1="50" x2="92" y2="94" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="118" y="62" font-size="8" fill="#e8ff6b" font-family="sans-serif">flat back</text>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">HINGE · SHINS VERTICAL · BACK FLAT</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- bar at hips --> <rect x="35" y="95" width="90" height="8" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <circle cx="35" cy="99" r="12" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <circle cx="125" cy="99" r="12" fill="#1e2023" stroke="#7a7a78" stroke-width="1.5"/>
+  <!-- legs straight --> <line x1="68" y1="155" x2="70" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="155" x2="90" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="70" y1="110" x2="72" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="90" y1="110" x2="88" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- torso vertical --> <line x1="80" y1="95" x2="80" y2="55" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms straight down --> <line x1="80" y1="68" x2="58" y2="99" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="68" x2="102" y2="99" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- head --> <circle cx="80" cy="44" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- hip lock arrow --> <path d="M108 100 Q118 90 118 70" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="118,66 114,74 122,74" fill="#ff7c3e"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">STAND TALL · HIPS LOCKED · BAR AT HIPS</text>
+</svg></div></div>`,
+
+'Dumbbell Romanian deadlift': `
+<div class="diag-label">Standing → Hip hinge (feel hamstrings stretch)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- head --> <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="80" y1="38" x2="80" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms with dumbbells at thighs --> <line x1="78" y1="60" x2="62" y2="90" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="82" y1="60" x2="98" y2="90" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="53" y="88" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="91" y="88" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- legs --> <line x1="80" y1="90" x2="68" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="90" x2="92" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="125" x2="62" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="125" x2="98" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">STAND · WEIGHTS AT THIGHS</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- head forward and down --> <circle cx="105" cy="50" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso hinged horizontal --> <line x1="80" y1="88" x2="105" y2="60" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- hips back --> <circle cx="80" cy="90" r="6" fill="none" stroke="#ff7c3e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <path d="M74 90 Q60 85 58 75" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <text x="50" y="72" font-size="8" fill="#ff7c3e" font-family="sans-serif">hips back</text>
+  <!-- arms hanging straight down with weights --> <line x1="94" y1="74" x2="78" y2="118" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="98" y1="74" x2="96" y2="118" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="70" y="116" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="90" y="116" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- legs slight bend --> <line x1="80" y1="90" x2="68" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="90" x2="92" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="125" x2="62" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="125" x2="98" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- hamstring stretch indicator --> <path d="M110 128 Q118 110 112 95" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="118" y="115" font-size="8" fill="#e8ff6b" font-family="sans-serif">stretch</text>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">HINGE HIPS BACK · FLAT BACK</text>
+</svg></div></div>`,
+
+'TRX rows': `
+<div class="diag-label">Start (arms extended, body angled) → End (chest to handles)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- anchor --> <rect x="72" y="8" width="16" height="6" rx="2" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <!-- TRX straps --> <line x1="78" y1="14" x2="58" y2="55" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <line x1="82" y1="14" x2="102" y2="55" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <!-- handles --> <circle cx="58" cy="57" r="5" fill="#e8ff6b"/>
+  <circle cx="102" cy="57" r="5" fill="#e8ff6b"/>
+  <!-- body angled back -- arms extended --> <circle cx="115" cy="78" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="115" y1="88" x2="102" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- torso angled --> <line x1="106" y1="92" x2="75" y2="112" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms extended to handles --> <line x1="106" y1="92" x2="60" y2="57" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="106" y1="92" x2="102" y2="57" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- feet on floor --> <line x1="10" y1="140" x2="150" y2="140" stroke="#3a3a38" stroke-width="2"/>
+  <line x1="65" y1="112" x2="60" y2="140" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="85" y1="112" x2="80" y2="140" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="155" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">ARMS STRAIGHT · BODY ANGLED</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- anchor --> <rect x="72" y="8" width="16" height="6" rx="2" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <!-- TRX straps short --> <line x1="78" y1="14" x2="68" y2="38" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <line x1="82" y1="14" x2="92" y2="38" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <!-- handles --> <circle cx="68" cy="40" r="5" fill="#e8ff6b"/>
+  <circle cx="92" cy="40" r="5" fill="#e8ff6b"/>
+  <!-- body more upright pulled in --> <circle cx="100" cy="55" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="96" y1="64" x2="78" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms bent, elbows back --> <line x1="92" y1="68" x2="70" y2="42" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="92" y1="68" x2="92" y2="42" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- elbow arrow back --> <path d="M68 46 Q55 50 52 62" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <text x="36" y="68" font-size="8" fill="#ff7c3e" font-family="sans-serif">elbows back</text>
+  <!-- legs --> <line x1="10" y1="140" x2="150" y2="140" stroke="#3a3a38" stroke-width="2"/>
+  <line x1="72" y1="90" x2="66" y2="140" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="84" y1="90" x2="80" y2="140" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- squeeze indicator --> <text x="80" y="155" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">PULL TO CHEST · SQUEEZE BACK</text>
+</svg></div></div>`,
+
+'Plank holds': `
+<div class="diag-label">Correct plank form — body in one straight line</div>
+<div class="diag-frame" style="max-width:100%"><svg viewBox="0 0 280 110" xmlns="http://www.w3.org/2000/svg">
+  <!-- floor --> <line x1="10" y1="90" x2="270" y2="90" stroke="#3a3a38" stroke-width="2"/>
+  <!-- forearms --> <line x1="50" y1="90" x2="70" y2="68" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="100" y1="90" x2="110" y2="68" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- body straight line --> <line x1="70" y1="68" x2="230" y2="60" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- head --> <circle cx="240" cy="56" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- toes --> <line x1="220" y1="62" x2="220" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="228" y1="62" x2="228" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- straight line indicator --> <line x1="70" y1="52" x2="230" y2="44" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="5 3"/>
+  <text x="148" y="40" text-anchor="middle" font-size="9" fill="#e8ff6b" font-family="sans-serif">straight line head to heel</text>
+  <!-- WRONG: sagging hips -->
+  <text x="55" y="105" font-size="9" fill="#ff6b6b" font-family="sans-serif">✕ hips sagging</text>
+  <text x="170" y="105" font-size="9" fill="#a8ff78" font-family="sans-serif">✓ core braced, glutes squeezed</text>
+  <!-- elbows label --> <text x="60" y="96" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">elbows</text>
+  <text x="110" y="96" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">under shoulders</text>
+</svg></div>`,
+
+'Dumbbell shoulder press': `
+<div class="diag-label">Start (dumbbells at ears) → End (pressed overhead)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="38" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms at 90 degrees --> <line x1="80" y1="55" x2="45" y2="55" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="45" y1="55" x2="40" y2="38" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="115" y2="55" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="115" y1="55" x2="120" y2="38" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells at ear level --> <rect x="28" y="30" width="18" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="114" y="30" width="18" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- legs on chair (seated) --> <line x1="80" y1="95" x2="55" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="105" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="55" y1="125" x2="52" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="125" x2="108" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">DUMBBELLS AT EAR HEIGHT · 90°</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="38" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms pressed up --> <line x1="80" y1="55" x2="52" y2="45" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="52" y1="45" x2="48" y2="18" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="108" y2="45" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="108" y1="45" x2="112" y2="18" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells overhead --> <rect x="38" y="10" width="18" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="103" y="10" width="18" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- press arrows --> <path d="M34 30 Q30 20 40 14" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <path d="M126 30 Q130 20 120 14" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <!-- legs --> <line x1="80" y1="95" x2="55" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="105" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="55" y1="125" x2="52" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="125" x2="108" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">PRESS STRAIGHT UP · ARMS EXTENDED</text>
+</svg></div></div>`,
+
+'Medicine ball slams': `
+<div class="diag-label">Reach overhead → Explosive slam down</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- ball overhead --> <circle cx="80" cy="18" r="12" fill="#1e2023" stroke="#e8ff6b" stroke-width="2"/>
+  <!-- arms up --> <line x1="80" y1="55" x2="64" y2="30" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="96" y2="30" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- head --> <circle cx="80" cy="40" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="80" y1="50" x2="80" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- legs --> <line x1="80" y1="100" x2="65" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="100" x2="95" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="65" y1="130" x2="60" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="95" y1="130" x2="100" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">BALL FULLY OVERHEAD · CORE TIGHT</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- ball bouncing on floor --> <circle cx="80" cy="148" r="12" fill="#1e2023" stroke="#e8ff6b" stroke-width="2"/>
+  <!-- bounce lines --> <line x1="65" y1="152" x2="58" y2="158" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="2 2"/>
+  <line x1="95" y1="152" x2="102" y2="158" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="2 2"/>
+  <!-- arms swinging down --> <line x1="80" y1="62" x2="68" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="62" x2="92" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- head --> <circle cx="80" cy="50" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso bent forward --> <line x1="80" y1="60" x2="78" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- legs --> <line x1="78" y1="100" x2="65" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="78" y1="100" x2="90" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="65" y1="130" x2="60" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="90" y1="130" x2="95" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- slam arrow --> <path d="M100 60 Q108 100 92 142" stroke="#ff7c3e" stroke-width="2" fill="none" stroke-dasharray="4 2"/>
+  <polygon points="92,146 88,138 96,138" fill="#ff7c3e"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">SLAM WITH MAX FORCE · CORE DRIVES IT</text>
+</svg></div></div>`,
+
+'Dumbbell goblet squat': `
+<div class="diag-label">Standing → Deep squat (elbows inside knees)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="38" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbell at chest --> <rect x="64" y="52" width="32" height="14" rx="4" fill="#e8ff6b"/>
+  <!-- arms holding dumbbell --> <line x1="80" y1="55" x2="64" y2="60" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="96" y2="60" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="90" x2="65" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="90" x2="95" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="65" y1="125" x2="58" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="95" y1="125" x2="102" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">DUMBBELL AT CHEST · FEET WIDE</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- deep squat --> <circle cx="80" cy="72" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="82" x2="80" y2="108" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbell at chest --> <rect x="64" y="88" width="32" height="14" rx="4" fill="#e8ff6b"/>
+  <!-- arms with elbows inside knees --> <line x1="80" y1="95" x2="60" y2="108" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="100" y2="108" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- thighs wide and parallel --> <line x1="80" y1="108" x2="48" y2="125" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="80" y1="108" x2="112" y2="125" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- lower legs vertical --> <line x1="48" y1="125" x2="42" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="112" y1="125" x2="118" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- elbow knee arrow --> <path d="M60 110 Q52 118 44 125" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <text x="22" y="135" font-size="8" fill="#ff7c3e" font-family="sans-serif">elbows inside knees</text>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">SIT DEEP · CHEST TALL · KNEES OUT</text>
+</svg></div></div>`,
+
+'Dumbbell rows (40 lb)': `
+<div class="diag-label">Arm hanging → Pull to hip (not shoulder)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="145" x2="150" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- bench --> <rect x="20" y="95" width="55" height="12" rx="4" fill="#2a2c2f" stroke="#3a3a38" stroke-width="1"/>
+  <line x1="25" y1="107" x2="22" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <line x1="72" y1="107" x2="72" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- person bent over --> <circle cx="90" cy="52" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso horizontal --> <line x1="85" y1="60" x2="50" y2="75" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- support arm on bench --> <line x1="50" y1="75" x2="42" y2="95" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- working arm hanging down --> <line x1="75" y1="68" x2="80" y2="110" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- dumbbell hanging --> <rect x="72" y="108" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- legs --> <line x1="68" y1="80" x2="70" y2="115" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="85" y1="80" x2="100" y2="115" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="70" y1="115" x2="66" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="115" x2="104" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="158" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">ARM HANGING STRAIGHT DOWN</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="145" x2="150" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- bench --> <rect x="20" y="95" width="55" height="12" rx="4" fill="#2a2c2f" stroke="#3a3a38" stroke-width="1"/>
+  <line x1="25" y1="107" x2="22" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <line x1="72" y1="107" x2="72" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- person bent over --> <circle cx="90" cy="52" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso horizontal --> <line x1="85" y1="60" x2="50" y2="75" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- support arm --> <line x1="50" y1="75" x2="42" y2="95" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- working arm bent, elbow high --> <line x1="75" y1="68" x2="80" y2="78" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="78" x2="75" y2="90" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- dumbbell at hip --> <rect x="67" y="88" width="16" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- elbow high arrow --> <path d="M82 76 Q92 68 96 58" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="96,54 92,62 100,60" fill="#ff7c3e"/>
+  <text x="100" y="54" font-size="8" fill="#ff7c3e" font-family="sans-serif">elbow up</text>
+  <!-- hip target --> <text x="55" y="92" font-size="8" fill="#e8ff6b" font-family="sans-serif">pull to hip</text>
+  <!-- legs --> <line x1="68" y1="80" x2="70" y2="115" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="85" y1="80" x2="100" y2="115" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="70" y1="115" x2="66" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="115" x2="104" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="158" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">PULL TO HIP · ELBOW DRIVES UP</text>
+</svg></div></div>`,
+
+'TRX lunges': `
+<div class="diag-label">Setup → Lower straight down (front knee over ankle)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- anchor --> <rect x="108" y="8" width="16" height="6" rx="2" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <!-- TRX strap to back foot --> <line x1="116" y1="14" x2="100" y2="110" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <!-- head --> <circle cx="70" cy="38" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="70" y1="48" x2="70" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- front leg --> <line x1="70" y1="95" x2="55" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="55" y1="125" x2="42" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- back leg elevated in TRX --> <line x1="70" y1="95" x2="90" y2="112" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="100" cy="115" r="6" fill="#1e2023" stroke="#e8ff6b" stroke-width="1.5"/>
+  <!-- foot in strap --> <text x="108" y="120" font-size="8" fill="#e8ff6b" font-family="sans-serif">foot in strap</text>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">REAR FOOT IN TRX · STAND TALL</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- anchor --> <rect x="108" y="8" width="16" height="6" rx="2" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <line x1="116" y1="14" x2="102" y2="95" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <!-- head --> <circle cx="58" cy="60" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso upright --> <line x1="58" y1="70" x2="58" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- front leg bent at 90 --> <line x1="58" y1="110" x2="48" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="48" y1="130" x2="38" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- knee over ankle indicator --> <line x1="38" y1="130" x2="38" y2="155" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="3 2"/>
+  <text x="20" y="142" font-size="8" fill="#e8ff6b" font-family="sans-serif">knee over ankle</text>
+  <!-- back leg extended, knee near floor --> <line x1="58" y1="110" x2="85" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="88" cy="135" r="5" fill="#1e2023" stroke="#e8ff6b" stroke-width="1.5"/>
+  <!-- back foot in strap --> <line x1="88" y1="135" x2="102" y2="100" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <!-- down arrow --> <path d="M75 68 Q80 88 72 108" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="72,112 68,104 76,104" fill="#ff7c3e"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">LOWER STRAIGHT DOWN · KNEE OVER ANKLE</text>
+</svg></div></div>`,
+
+'Medicine ball rotational slams': `
+<div class="diag-label">Rotate right (load) → Slam diagonally to left foot</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- ball raised right --> <circle cx="118" cy="30" r="12" fill="#1e2023" stroke="#e8ff6b" stroke-width="2"/>
+  <circle cx="80" cy="38" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso rotated right --> <line x1="80" y1="48" x2="82" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms reaching right-up --> <line x1="80" y1="65" x2="118" y2="42" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- rotation arc --> <path d="M100 55 Q115 60 118 75" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <!-- feet wide --> <line x1="80" y1="95" x2="60" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="100" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="60" y1="130" x2="48" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="130" x2="112" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">ROTATE · LOAD TO RIGHT SIDE</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- ball slamming to left foot --> <circle cx="38" cy="148" r="12" fill="#1e2023" stroke="#e8ff6b" stroke-width="2"/>
+  <circle cx="80" cy="50" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso rotated left-forward --> <line x1="80" y1="60" x2="70" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms swinging diagonal down-left --> <line x1="72" y1="78" x2="38" y2="136" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- slam arrow --> <path d="M100 50 Q78 90 45 142" stroke="#ff7c3e" stroke-width="2" fill="none" stroke-dasharray="4 2"/>
+  <polygon points="42,146 40,138 48,140" fill="#ff7c3e"/>
+  <!-- feet --> <line x1="70" y1="95" x2="52" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="70" y1="95" x2="92" y2="128" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="52" y1="130" x2="40" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="128" x2="104" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">SLAM DIAGONALLY TO OPPOSITE FOOT</text>
+</svg></div></div>`,
+
+'Dumbbell step-ups': `
+<div class="diag-label">Step up → Drive through heel to stand</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- step/box --> <rect x="55" y="118" width="70" height="37" rx="4" fill="#2a2c2f" stroke="#3a3a38" stroke-width="1.5"/>
+  <!-- head --> <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="80" y1="38" x2="80" y2="88" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells at sides --> <rect x="54" y="68" width="14" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="92" y="68" width="14" height="8" rx="3" fill="#e8ff6b"/>
+  <line x1="80" y1="55" x2="60" y2="72" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="100" y2="72" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- lead leg stepping up onto box --> <line x1="80" y1="88" x2="92" y2="110" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="110" x2="102" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- trail leg on floor --> <line x1="80" y1="88" x2="68" y2="120" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="120" x2="62" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">LEAD FOOT FULLY ON STEP</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <!-- step --> <rect x="55" y="118" width="70" height="37" rx="4" fill="#2a2c2f" stroke="#3a3a38" stroke-width="1.5"/>
+  <!-- head --> <circle cx="80" cy="38" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso standing on box --> <line x1="80" y1="48" x2="80" y2="98" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells --> <rect x="54" y="72" width="14" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="92" y="72" width="14" height="8" rx="3" fill="#e8ff6b"/>
+  <line x1="80" y1="58" x2="60" y2="76" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="58" x2="100" y2="76" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- both legs on box --> <line x1="80" y1="98" x2="70" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="98" x2="90" y2="118" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- drive arrow --> <path d="M105 115 Q112 90 106 68" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="106,64 102,72 110,72" fill="#ff7c3e"/>
+  <!-- heel label --> <text x="62" y="130" font-size="8" fill="#e8ff6b" font-family="sans-serif">drive through heel</text>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">STAND TALL ON BOX · CHEST UP</text>
+</svg></div></div>`,
+
+'Dumbbell curls + tricep ext.': `
+<div class="diag-label">Curl (bicep) → Tricep extension overhead</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="38" x2="80" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- upper arms pinned to sides --> <line x1="80" y1="55" x2="55" y2="80" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="105" y2="80" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- forearms curled up --> <line x1="55" y1="80" x2="58" y2="58" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="80" x2="102" y2="58" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbells at shoulder --> <rect x="50" y="50" width="14" height="8" rx="3" fill="#e8ff6b"/>
+  <rect x="96" y="50" width="14" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- elbow pinned label --> <text x="38" y="85" font-size="8" fill="#e8ff6b" font-family="sans-serif">elbows pinned</text>
+  <!-- curl arc --> <path d="M52 78 Q44 68 52 56" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <!-- legs --> <line x1="80" y1="100" x2="68" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="100" x2="92" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="130" x2="62" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="130" x2="98" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">CURL · ELBOWS STAY AT SIDES</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 170" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="155" x2="150" y2="155" stroke="#3a3a38" stroke-width="2"/>
+  <circle cx="80" cy="28" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="38" x2="80" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- upper arms vertical overhead --> <line x1="80" y1="55" x2="68" y2="38" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="55" x2="92" y2="38" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- forearms bent behind head --> <line x1="68" y1="38" x2="72" y2="62" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="38" x2="88" y2="62" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- dumbbell behind head --> <rect x="66" y="60" width="28" height="8" rx="3" fill="#e8ff6b"/>
+  <!-- extend arrow --> <path d="M65 50 Q55 38 65 24" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="65,20 61,28 69,28" fill="#ff7c3e"/>
+  <!-- upper arm vertical label --> <text x="100" y="44" font-size="8" fill="#e8ff6b" font-family="sans-serif">upper arm vertical</text>
+  <!-- legs --> <line x1="80" y1="100" x2="68" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="100" x2="92" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="130" x2="62" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="130" x2="98" y2="155" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="80" y="167" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">TRICEP EXT · UPPER ARMS VERTICAL</text>
+</svg></div></div>`,
+
+'TRX push-ups': `
+<div class="diag-label">Start (angled body) → Lower chest to handles</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="145" x2="150" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- anchor --> <rect x="72" y="8" width="16" height="6" rx="2" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <line x1="78" y1="14" x2="62" y2="48" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <line x1="82" y1="14" x2="98" y2="48" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <circle cx="62" cy="52" r="5" fill="#e8ff6b"/>
+  <circle cx="98" cy="52" r="5" fill="#e8ff6b"/>
+  <!-- head --> <circle cx="42" cy="68" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- arms extended, body angled forward --> <line x1="52" y1="72" x2="64" y2="52" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="52" y1="72" x2="96" y2="52" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- body straight line --> <line x1="52" y1="72" x2="118" y2="108" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- feet --> <line x1="118" y1="108" x2="125" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- straight body indicator --> <line x1="40" y1="62" x2="125" y2="100" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="4 2"/>
+  <text x="80" y="148" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">ARMS EXTENDED · BODY RIGID</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="145" x2="150" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- anchor --> <rect x="72" y="8" width="16" height="6" rx="2" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <line x1="78" y1="14" x2="65" y2="42" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <line x1="82" y1="14" x2="95" y2="42" stroke="#7a7a78" stroke-width="1.5" stroke-dasharray="4 2"/>
+  <circle cx="65" cy="46" r="5" fill="#e8ff6b"/>
+  <circle cx="95" cy="46" r="5" fill="#e8ff6b"/>
+  <!-- head at handle level --> <circle cx="40" cy="48" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- arms bent, chest between handles --> <line x1="50" y1="52" x2="66" y2="48" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="50" y1="52" x2="94" y2="48" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- body straight --> <line x1="50" y1="56" x2="120" y2="100" stroke="#6bcfff" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="120" y1="100" x2="126" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- elbow angle --> <path d="M68 48 Q72 60 64 64" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <text x="30" y="70" font-size="8" fill="#ff7c3e" font-family="sans-serif">elbows 45°</text>
+  <text x="80" y="148" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">LOWER CHEST TO HANDLES · CORE TIGHT</text>
+</svg></div></div>`,
+
+'Pull-up bar L-sits/hangs': `
+<div class="diag-label">Dead hang → L-sit (legs parallel to floor)</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- bar --> <rect x="20" y="18" width="120" height="8" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <circle cx="60" cy="24" r="5" fill="#e8ff6b"/>
+  <circle cx="100" cy="24" r="5" fill="#e8ff6b"/>
+  <!-- arms straight up --> <line x1="60" y1="26" x2="66" y2="46" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="100" y1="26" x2="94" y2="46" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- head --> <circle cx="80" cy="54" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="80" y1="64" x2="80" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="66" y1="46" x2="80" y2="68" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="94" y1="46" x2="80" y2="68" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- legs hanging --> <line x1="80" y1="100" x2="72" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="100" x2="88" y2="130" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="72" y1="130" x2="70" y2="148" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="88" y1="130" x2="90" y2="148" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- relax label --> <text x="112" y="100" font-size="8" fill="#e8ff6b" font-family="sans-serif">relax, decompress</text>
+  <text x="80" y="158" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">DEAD HANG · RELAX SHOULDERS</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- bar --> <rect x="20" y="18" width="120" height="8" rx="3" fill="#3a3a38" stroke="#7a7a78" stroke-width="1"/>
+  <circle cx="55" cy="24" r="5" fill="#e8ff6b"/>
+  <circle cx="105" cy="24" r="5" fill="#e8ff6b"/>
+  <line x1="55" y1="26" x2="62" y2="46" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="105" y1="26" x2="98" y2="46" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- head --> <circle cx="80" cy="54" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso --> <line x1="80" y1="64" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="62" y1="46" x2="80" y2="68" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="98" y1="46" x2="80" y2="68" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- legs raised to parallel (L shape) --> <line x1="80" y1="95" x2="72" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="88" y2="100" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="72" y1="100" x2="38" y2="98" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="88" y1="100" x2="122" y2="98" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- parallel line --> <line x1="38" y1="88" x2="122" y2="86" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="4 2"/>
+  <text x="80" y="84" text-anchor="middle" font-size="8" fill="#e8ff6b" font-family="sans-serif">legs parallel to floor</text>
+  <!-- compress abs arrow --> <path d="M130 98 Q140 90 135 75" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <text x="125" y="72" font-size="8" fill="#ff7c3e" font-family="sans-serif">compress abs</text>
+  <text x="80" y="142" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">L-SIT · ABS TIGHT · LEGS STRAIGHT</text>
+</svg></div></div>`,
+
+'Medicine ball chest pass': `
+<div class="diag-label">Load at chest → Explosive push into wall</div>
+<div class="diag-phases">
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="145" x2="150" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- wall --> <rect x="130" y="10" width="12" height="135" rx="2" fill="#2a2c2f" stroke="#3a3a38" stroke-width="1"/>
+  <circle cx="80" cy="35" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="45" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- ball at chest, elbows bent --> <circle cx="96" cy="68" r="12" fill="#1e2023" stroke="#e8ff6b" stroke-width="2"/>
+  <line x1="80" y1="65" x2="86" y2="65" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="65" x2="84" y2="72" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- legs --> <line x1="80" y1="95" x2="68" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="92" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="125" x2="62" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="125" x2="98" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="70" y="158" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">BALL AT CHEST · ELBOWS BENT</text>
+</svg></div>
+<div class="diag-frame"><svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+  <line x1="10" y1="145" x2="150" y2="145" stroke="#3a3a38" stroke-width="2"/>
+  <!-- wall --> <rect x="130" y="10" width="12" height="135" rx="2" fill="#2a2c2f" stroke="#3a3a38" stroke-width="1"/>
+  <!-- ball at wall --> <circle cx="116" cy="68" r="12" fill="#1e2023" stroke="#e8ff6b" stroke-width="2"/>
+  <!-- impact lines --> <line x1="128" y1="60" x2="134" y2="55" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="2 2"/>
+  <line x1="128" y1="68" x2="135" y2="68" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="2 2"/>
+  <line x1="128" y1="76" x2="134" y2="81" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="2 2"/>
+  <circle cx="80" cy="35" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="80" y1="45" x2="80" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms extended toward wall --> <line x1="80" y1="65" x2="102" y2="65" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="80" y1="68" x2="104" y2="70" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- push arrow --> <path d="M99 58 Q110 50 114 56" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="114,56 108,54 110,62" fill="#ff7c3e"/>
+  <!-- legs --> <line x1="80" y1="95" x2="68" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="95" x2="92" y2="125" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="125" x2="62" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="92" y1="125" x2="98" y2="145" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <text x="70" y="158" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">EXPLOSIVE PUSH · ARMS EXTENDED</text>
+</svg></div></div>`,
+
+'HOTWORX Rowing': `
+<div class="diag-label">Rowing stroke sequence</div>
+<div class="diag-frame" style="max-width:100%"><svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg">
+  <!-- Sequence: Catch → Drive → Finish -->
+  <!-- Labels --> <text x="50" y="12" text-anchor="middle" font-size="9" fill="#e8ff6b" font-family="sans-serif">1. CATCH</text>
+  <text x="160" y="12" text-anchor="middle" font-size="9" fill="#e8ff6b" font-family="sans-serif">2. DRIVE</text>
+  <text x="270" y="12" text-anchor="middle" font-size="9" fill="#e8ff6b" font-family="sans-serif">3. FINISH</text>
+  <!-- dividers --> <line x1="107" y1="8" x2="107" y2="112" stroke="#3a3a38" stroke-width="1"/>
+  <line x1="215" y1="8" x2="215" y2="112" stroke="#3a3a38" stroke-width="1"/>
+  <!-- CATCH: knees bent, arms forward, leaning forward -->
+  <circle cx="70" cy="45" r="8" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="68" y1="53" x2="55" y2="70" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="55" y1="70" x2="40" y2="85" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="55" y1="70" x2="70" y2="85" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="68" y1="53" x2="85" y2="65" stroke="#6bcfff" stroke-width="2" stroke-linecap="round"/>
+  <line x1="85" y1="65" x2="95" y2="58" stroke="#6bcfff" stroke-width="2" stroke-linecap="round"/>
+  <rect x="93" y="54" width="14" height="6" rx="2" fill="#ff7c3e"/>
+  <text x="50" y="108" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">knees bent · lean forward</text>
+  <!-- DRIVE: legs pushing -->
+  <circle cx="178" cy="40" r="8" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="176" y1="48" x2="170" y2="65" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="170" y1="65" x2="150" y2="80" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="170" y1="65" x2="180" y2="80" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="176" y1="52" x2="195" y2="62" stroke="#6bcfff" stroke-width="2" stroke-linecap="round"/>
+  <line x1="195" y1="62" x2="210" y2="55" stroke="#6bcfff" stroke-width="2" stroke-linecap="round"/>
+  <rect x="208" y="51" width="14" height="6" rx="2" fill="#ff7c3e"/>
+  <path d="M152 78 Q142 70 148 60" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="148,56 144,64 152,63" fill="#ff7c3e"/>
+  <text x="160" y="108" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">LEGS FIRST · push the floor away</text>
+  <!-- FINISH: legs straight, lean back, arms pulled in -->
+  <circle cx="265" cy="38" r="8" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <line x1="262" y1="46" x2="258" y2="65" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="258" y1="65" x2="238" y2="78" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="258" y1="65" x2="268" y2="80" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="262" y1="52" x2="252" y2="62" stroke="#6bcfff" stroke-width="2" stroke-linecap="round"/>
+  <rect x="238" y="56" width="14" height="6" rx="2" fill="#ff7c3e"/>
+  <path d="M252 60 Q244 60 242 62" stroke="#ff7c3e" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <polygon points="240,62 246,58 246,66" fill="#ff7c3e"/>
+  <text x="265" y="108" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">handle to ribs · lean back</text>
+</svg></div>`,
+
+'HOTWORX Stationary Bike': `
+<div class="diag-label">Correct bike setup — seat height and posture</div>
+<div class="diag-frame" style="max-width:100%"><svg viewBox="0 0 280 140" xmlns="http://www.w3.org/2000/svg">
+  <!-- bike frame simplified --> <line x1="100" y1="110" x2="180" y2="110" stroke="#3a3a38" stroke-width="2"/>
+  <line x1="140" y1="110" x2="125" y2="65" stroke="#3a3a38" stroke-width="2"/>
+  <line x1="140" y1="110" x2="160" y2="65" stroke="#3a3a38" stroke-width="2"/>
+  <!-- seat --> <rect x="113" y="57" width="30" height="8" rx="3" fill="#2a2c2f" stroke="#7a7a78" stroke-width="1"/>
+  <!-- handlebars --> <rect x="150" y="55" width="25" height="6" rx="3" fill="#2a2c2f" stroke="#7a7a78" stroke-width="1"/>
+  <!-- pedals --> <circle cx="140" cy="110" r="18" fill="none" stroke="#3a3a38" stroke-width="1.5"/>
+  <line x1="128" y1="95" x2="152" y2="125" stroke="#7a7a78" stroke-width="1.5"/>
+  <rect x="120" y="90" width="12" height="6" rx="2" fill="#3a3a38"/>
+  <rect x="148" y="122" width="12" height="6" rx="2" fill="#3a3a38"/>
+  <!-- person on bike --> <circle cx="118" cy="42" r="10" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <!-- torso slight forward lean --> <line x1="118" y1="52" x2="130" y2="65" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- arms to handlebars --> <line x1="122" y1="58" x2="150" y2="58" stroke="#6bcfff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- leg down (on lower pedal) --> <line x1="130" y1="65" x2="135" y2="90" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="135" y1="90" x2="128" y2="95" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- leg up (on upper pedal) --> <line x1="130" y1="65" x2="128" y2="85" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="128" y1="85" x2="140" y2="92" stroke="#6bcfff" stroke-width="3" stroke-linecap="round"/>
+  <!-- seat height annotation --> <line x1="90" y1="61" x2="90" y2="93" stroke="#e8ff6b" stroke-width="1" stroke-dasharray="3 2"/>
+  <line x1="85" y1="61" x2="95" y2="61" stroke="#e8ff6b" stroke-width="1"/>
+  <line x1="85" y1="93" x2="95" y2="93" stroke="#e8ff6b" stroke-width="1"/>
+  <text x="78" y="80" text-anchor="end" font-size="8" fill="#e8ff6b" font-family="sans-serif">slight</text>
+  <text x="78" y="90" text-anchor="end" font-size="8" fill="#e8ff6b" font-family="sans-serif">knee bend</text>
+  <!-- posture label --> <text x="48" y="42" font-size="8" fill="#a8ff78" font-family="sans-serif">✓ slight forward lean</text>
+  <text x="48" y="52" font-size="8" fill="#ff6b6b" font-family="sans-serif">✕ hunching over bars</text>
+  <text x="140" y="135" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">SOFT KNEE BEND AT BOTTOM · CORE ENGAGED</text>
+</svg></div>`,
+
+'HOTWORX session (your choice)': `
+<div class="diag-label">Choose your machine — alternate each session</div>
+<div class="diag-frame" style="max-width:100%"><svg viewBox="0 0 280 100" xmlns="http://www.w3.org/2000/svg">
+  <!-- Tue --> <rect x="10" y="20" width="55" height="60" rx="8" fill="#1e2023" stroke="#ff7c3e" stroke-width="1.5"/>
+  <text x="37" y="42" text-anchor="middle" font-size="9" fill="#ff7c3e" font-family="sans-serif" font-weight="bold">TUE</text>
+  <text x="37" y="56" text-anchor="middle" font-size="8" fill="#f0f0ee" font-family="sans-serif">ROWING</text>
+  <text x="37" y="70" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">45 min</text>
+  <!-- Thu --> <rect x="80" y="20" width="55" height="60" rx="8" fill="#1e2023" stroke="#6bcfff" stroke-width="1.5"/>
+  <text x="107" y="42" text-anchor="middle" font-size="9" fill="#6bcfff" font-family="sans-serif" font-weight="bold">THU</text>
+  <text x="107" y="56" text-anchor="middle" font-size="8" fill="#f0f0ee" font-family="sans-serif">BIKE</text>
+  <text x="107" y="70" text-anchor="middle" font-size="8" fill="#7a7a78" font-family="sans-serif">45 min</text>
+  <!-- Sun --> <rect x="150" y="20" width="120" height="60" rx="8" fill="#1e2023" stroke="#e8ff6b" stroke-width="1.5"/>
+  <text x="210" y="42" text-anchor="middle" font-size="9" fill="#e8ff6b" font-family="sans-serif" font-weight="bold">SUN — YOUR CHOICE</text>
+  <text x="210" y="58" text-anchor="middle" font-size="8" fill="#f0f0ee" font-family="sans-serif">Rowed Tue? → Bike today</text>
+  <text x="210" y="72" text-anchor="middle" font-size="8" fill="#f0f0ee" font-family="sans-serif">Biked Thu? → Row today</text>
+  <!-- arrows --> <path d="M65 50 Q72 44 80 50" stroke="#7a7a78" stroke-width="1.5" fill="none"/>
+  <polygon points="80,50 74,46 74,54" fill="#7a7a78"/>
+  <path d="M135 50 Q142 44 150 50" stroke="#7a7a78" stroke-width="1.5" fill="none"/>
+  <polygon points="150,50 144,46 144,54" fill="#7a7a78"/>
+  <text x="140" y="95" text-anchor="middle" font-size="9" fill="#7a7a78" font-family="sans-serif">Never the same machine twice in a row</text>
+</svg></div>`,
+};
+
+// ── GUIDE DATA ──
+const GUIDES = {
+  'Dumbbell floor press':        {icon:'💪',primary:'Chest, Triceps',secondary:'Shoulders',steps:['Lie flat, knees bent, feet on floor','Dumbbells at chest, elbows at 45° to body','Press both up until arms nearly straight','Lower slowly until triceps rest on floor','Pause 1 sec, press again'],tip:'The floor is your stopper — no spotter needed. Lower with control, do not bounce.',mistakes:['Flaring elbows out to 90°','Bouncing off the floor','Weights drifting apart at the top']},
+  'Pull-ups':                    {icon:'🔝',primary:'Lats, Biceps',secondary:'Core, Rear delts',steps:['Hang with hands shoulder-width, palms away','Core tight — no swinging','Pull elbows down toward your hips','Chin clears the bar = 1 rep','Lower slowly over 2–3 seconds'],tip:'If you cannot do a full rep, jump to the top and lower as slowly as possible — this builds the same strength.',mistakes:['Kipping or swinging','Only going halfway','Dropping fast on the way down']},
+  'Dumbbell shoulder press':     {icon:'🏋️',primary:'Shoulders',secondary:'Triceps, Upper traps',steps:['Sit or stand, dumbbells at ear height','Palms face forward, core tight','Press straight up until arms nearly straight','Do not let them touch at the top','Lower back to ear height with control'],tip:'If you are arching your lower back to push the weight up, it is too heavy.',mistakes:['Arching the lower back','Pressing forward instead of overhead','Shrugging at the top']},
+  'TRX rows':                    {icon:'↩️',primary:'Upper back, Lats',secondary:'Biceps, Core',steps:['Face anchor, lean back at an angle','Body straight head to heel like a plank','Pull handles to chest, elbows at 45°','Squeeze shoulder blades at the top','Lower slowly back to start'],tip:'The more horizontal your body, the harder. Start at 45° and progress.',mistakes:['Hips sagging','Pulling to your neck','Not squeezing at the top']},
+  'Dumbbell curls + tricep ext.':{icon:'💪',primary:'Biceps / Triceps',secondary:'Forearms',steps:['Curl: elbows glued to sides, curl to shoulders','Squeeze at top, lower slowly','Then: hold one dumbbell overhead both hands','Lower behind head, upper arms stay vertical','Press back up — only forearms move'],tip:'Do curls first then immediately tricep extensions — a superset that saves time and keeps intensity high.',mistakes:['Swinging body on curls','Moving upper arms on tricep ext.','Going too heavy — control beats weight']},
+  'Medicine ball slams':         {icon:'💥',primary:'Core, Shoulders',secondary:'Lats, Legs',steps:['Stand feet shoulder-width, ball at chest','Reach ball fully overhead, rise to toes','Slam ball down with maximum force','Catch rebound or pick up','Reset and repeat explosively'],tip:'Drive the slam from your core and hips — not just your arms.',mistakes:['Using only arms','Not reaching fully overhead','Soft, slow slams — make it explosive']},
+  'Barbell squats':              {icon:'🦵',primary:'Quads, Glutes',secondary:'Hamstrings, Core',steps:['Bar on upper traps, feet shoulder-width, toes slightly out','Deep breath and brace core before descending','Push knees out in line with toes as you sit','Thighs parallel or lower = full rep','Drive through whole foot to stand'],tip:'"Chest up, knees out" fixes 90% of squat issues. Think about those two cues every rep.',mistakes:['Knees caving inward','Heels rising off the floor','Looking down — keep gaze forward']},
+  'Dumbbell Romanian deadlift':  {icon:'🔒',primary:'Hamstrings, Glutes',secondary:'Lower back, Core',steps:['Stand tall, dumbbells at front of thighs','Push hips back toward the wall behind you','Weights slide straight down your legs','Lower until strong hamstring stretch','Drive hips forward to stand, squeeze glutes'],tip:'This is a hip hinge NOT a squat. Feel it entirely in your hamstrings — back stays flat.',mistakes:['Bending knees too much','Rounding lower back','Weights swinging away from legs']},
+  'TRX lunges':                  {icon:'🦵',primary:'Quads, Glutes',secondary:'Hamstrings, Balance',steps:['Face away from anchor, one foot in straps','Hop forward — split stance position','Lower straight down, back knee toward floor','Front knee stays over ankle','Drive through front heel to rise, then switch'],tip:'Much harder than regular lunges for balance. Hold something while learning the movement.',mistakes:['Front knee far past toes','Leaning too far forward','Moving too fast — control each rep']},
+  'Medicine ball rotational slams':{icon:'🌀',primary:'Obliques, Core',secondary:'Shoulders, Hips',steps:['Wide stance, ball at chest','Rotate and raise ball up to one side','Slam diagonally toward opposite foot','Pick up or catch, repeat to other side','Alternate sides — count per side'],tip:'Rotation comes from hips and torso, not just arms. Feet stay planted.',mistakes:['Only rotating arms — drive from hips','Slamming straight down not diagonally','Rounding the back']},
+  'Plank holds':                 {icon:'🧱',primary:'Core (all layers)',secondary:'Shoulders, Glutes',steps:['Forearms on ground, elbows under shoulders','Body straight from head to heels','Squeeze glutes AND abs simultaneously','Keep breathing — do not hold your breath','Hold for target time — shaking is fine'],tip:'A 30-second perfect plank beats a 60-second sagging plank every time.',mistakes:['Hips sagging toward the floor','Hips piking up toward ceiling','Holding breath']},
+  'Dumbbell step-ups':           {icon:'⬆️',primary:'Quads, Glutes',secondary:'Hamstrings, Balance',steps:['Hold dumbbells at sides, stand before a step','Place entire right foot on the surface','Drive through right heel to stand up','Step back down, left foot first','Complete all reps right, then switch'],tip:'Use your stairs — two or three steps up works perfectly.',mistakes:['Pushing off back foot — all power from lead leg','Leaning too far forward','Knee collapsing inward']},
+  'Barbell deadlift':            {icon:'🏋️',primary:'Hamstrings, Glutes, Back',secondary:'Core, Traps, Forearms',steps:['Bar over mid-foot, stand hip-width, toes slightly out','Hinge down and grip just outside legs','Shins to bar, back flat, deep breath, brace','Push the floor away — do not think pull the bar','Lock hips and knees at top, control back down'],tip:'Start lighter than you think. Perfect form protects your back — this is non-negotiable.',mistakes:['Rounding lower back — stop if this happens','Jerking bar off floor — pull slack first','Bar drifting away from legs']},
+  'TRX push-ups':                {icon:'🔼',primary:'Chest, Triceps',secondary:'Core, Shoulders',steps:['Handles at waist height, face away','Lean forward — body straight head to heel','Lower chest between handles, elbows 45°','Press back up explosively','The moving handles make core work constantly'],tip:'Raise the handles higher to make it easier. Lower = harder.',mistakes:['Hips sagging','Elbows flaring to 90°','Not reaching full depth']},
+  'Dumbbell rows (40 lb)':       {icon:'💪',primary:'Upper back, Lats',secondary:'Biceps, Rear delts',steps:['Left hand and knee on bench for support','Right foot on floor, dumbbell hanging','Pull dumbbell toward your right hip — not shoulder','Elbow stays close to body throughout','Lower fully, do all reps, then switch'],tip:'Think "drive elbow to ceiling" not "lift dumbbell." This cue activates your back.',mistakes:['Pulling to shoulder instead of hip','Rotating torso to cheat','Not getting full stretch at bottom']},
+  'Pull-up bar L-sits/hangs':    {icon:'🎯',primary:'Core, Grip, Shoulders',secondary:'Lat flexibility',steps:['Jump up and grip bar — relax everything but hands','Let body hang completely (dead hang)','Hold 20–30 sec — spine decompresses','For L-sit: compress abs, raise legs to parallel','Hold — build up in 5-second increments'],tip:'Dead hang alone is hugely valuable. Do 2 sets hanging, then attempt L-sit holds.',mistakes:['Shrugging shoulders during hang','Swinging during L-sit','Bending knees to make it easier']},
+  'Dumbbell goblet squat':       {icon:'🏆',primary:'Quads, Glutes',secondary:'Core, Upper back',steps:['Hold dumbbell vertically at chest','Feet wider than shoulder-width, toes out 30–45°','Elbows drive between knees as you squat','Sit as deep as possible — elbows inside knees','Drive through heels to stand, squeeze glutes'],tip:'The goblet squat is the best exercise for learning squat form — the weight naturally keeps your chest up.',mistakes:['Knees caving inward','Not sitting deep enough','Dropping dumbbell away from chest']},
+  'Medicine ball chest pass':    {icon:'🏐',primary:'Chest, Triceps',secondary:'Core, Shoulders',steps:['Stand 3–4 feet from wall, ball at chest','Elbows bent, core braced','Explosively push ball from chest into wall','Catch rebound with soft hands into chest position','Push again immediately — fast rhythm'],tip:'The explosive push is the training stimulus. Be as fast and forceful as possible.',mistakes:['Standing too far from wall','Slow controlled push — must be explosive','Core going loose']},
+  'HOTWORX Rowing':              {icon:'🚣',primary:'Full body',secondary:'60% legs, 20% core, 20% arms',steps:['Sit tall, feet strapped in, grip handle overhand','Start: arms straight, lean slightly forward, knees bent','DRIVE: push with legs first — legs straighten','Then lean torso back to 11 o\'clock','Finally pull handle to lower ribs — elbows past sides'],tip:'Most beginners only use arms. Legs generate 60% of the power. Think "legs, body, arms" every stroke.',mistakes:['Pulling arms before legs are straight','Hunching forward','Overreaching — causes lower back rounding']},
+  'HOTWORX Stationary Bike':     {icon:'🚴',primary:'Quads, Hamstrings, Glutes',secondary:'Cardio burn',steps:['Adjust seat: slight knee bend at bottom of pedal','Handlebars to comfortable reach, elbows soft','Warm up easy for 5 minutes','Build resistance gradually every 5 minutes','Heart rate runs higher in the sauna — that is normal'],tip:'In the infrared sauna your heart rate is elevated. The heat adds significantly to the calorie burn.',mistakes:['Seat too low — causes knee pain','Resistance too light — spinning fast burns little','Hunching over bars']},
+  'HOTWORX session (your choice)':{icon:'🔥',primary:'Full body cardio',secondary:'Infrared burn',steps:['Did you bike Thursday? → Row today','Did you row Tuesday? → Bike today','Warm up 5 min easy before building intensity','Moderate-high effort — breathing hard but not gasping','Cool down 5 min, stretch 10 min post-session'],tip:'Alternating prevents overuse injuries and keeps all 3 sessions feeling fresh.',mistakes:['Skipping warm-up in the heat','Going all-out from minute one','Weighing yourself right after (water loss misleads)']},
+};
+
+const ACTIVITIES=[
+  {id:'golf18',icon:'⛳',name:'Golf — 18 holes',sub:'walking, no cart',cal:750},
+  {id:'golf9',icon:'⛳',name:'Golf — 9 holes',sub:'walking, no cart',cal:380},
+  {id:'range',icon:'🏌️',name:'Golf range',sub:'bucket of balls',cal:200},
+  {id:'walk30',icon:'🚶',name:'Walk — 30 min',sub:'~2 miles',cal:180},
+  {id:'walk60',icon:'🚶',name:'Walk — 60 min',sub:'~4 miles',cal:360},
+  {id:'hike',icon:'🥾',name:'Hike',sub:'60–90 min trail',cal:500},
+  {id:'mtbike',icon:'🚵',name:'Mountain bike',sub:'45–60 min',cal:500},
+  {id:'swim',icon:'🏊',name:'Swim',sub:'30 min laps',cal:350},
+  {id:'tennis',icon:'🎾',name:'Tennis',sub:'60 min singles',cal:450},
+  {id:'pickleball',icon:'🏓',name:'Pickleball',sub:'60 min',cal:400},
+  {id:'yoga',icon:'🧘',name:'Yoga / stretch',sub:'30–45 min',cal:150},
+  {id:'steps',icon:'👟',name:'10k steps',sub:'general daily',cal:300},
+];
+
+const PLAN=[
+  {day:'Mon',type:'strength',label:'Upper body strength',exercises:[
+    {name:'Dumbbell floor press',detail:'4 × 10–12 reps',cal:180},
+    {name:'Pull-ups',detail:'4 × max reps',cal:0},
+    {name:'Dumbbell shoulder press',detail:'3 × 10 reps',cal:0},
+    {name:'TRX rows',detail:'3 × 12 reps',cal:0},
+    {name:'Dumbbell curls + tricep ext.',detail:'3 × 12 each',cal:0},
+    {name:'Medicine ball slams',detail:'3 × 15 reps',cal:60},
+  ]},
+  {day:'Tue',type:'hotworx',label:'HOTWORX — Rowing',hotworx:'Rowing machine · 45 min · infrared sauna',exercises:[
+    {name:'HOTWORX Rowing',detail:'45 min full session',cal:450},
+    {name:'Plank holds',detail:'3 × 45 sec post-session',cal:0},
+  ]},
+  {day:'Wed',type:'strength',label:'Lower body + core',exercises:[
+    {name:'Barbell squats',detail:'4 × 8–10 reps',cal:220},
+    {name:'Dumbbell Romanian deadlift',detail:'3 × 10 reps',cal:0},
+    {name:'TRX lunges',detail:'3 × 12 each leg',cal:0},
+    {name:'Medicine ball rotational slams',detail:'3 × 12 each side',cal:70},
+    {name:'Plank holds',detail:'3 × 45–60 sec',cal:0},
+    {name:'Dumbbell step-ups',detail:'3 × 10 each leg',cal:0},
+  ]},
+  {day:'Thu',type:'hotworx',label:'HOTWORX — Bike',hotworx:'Stationary bike · 45 min · infrared sauna',exercises:[
+    {name:'HOTWORX Stationary Bike',detail:'45 min full session',cal:430},
+    {name:'Plank holds',detail:'3 × 45 sec post-session',cal:0},
+  ]},
+  {day:'Fri',type:'strength',label:'Full body strength',exercises:[
+    {name:'Barbell deadlift',detail:'4 × 6–8 reps',cal:240},
+    {name:'TRX push-ups',detail:'3 × 15 reps',cal:0},
+    {name:'Dumbbell rows (40 lb)',detail:'3 × 10 each side',cal:0},
+    {name:'Pull-up bar L-sits/hangs',detail:'3 × 30 sec',cal:0},
+    {name:'Dumbbell goblet squat',detail:'3 × 12 reps',cal:80},
+    {name:'Medicine ball chest pass',detail:'3 × 15 reps',cal:0},
+  ]},
+  {day:'Sat',type:'active',label:'Active recovery — Golf or Bike',exercises:[
+    {name:'18 holes golf (walk, no cart)',detail:'~5–6 miles',cal:700},
+    {name:'Medicine ball slams',detail:'Warm up — 2 × 10 optional',cal:0},
+  ]},
+  {day:'Sun',type:'hotworx',label:'HOTWORX — Rowing or Bike',hotworx:'Your choice · 45 min · row if biked Thu, bike if rowed Tue',exercises:[
+    {name:'HOTWORX session (your choice)',detail:'45 min full session',cal:450},
+    {name:'Plank holds',detail:'10 min post-session mobility',cal:0},
+  ]},
+];
+
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const today=new Date(),todayIdx=today.getDay();
+const planIdx=todayIdx===0?6:todayIdx-1;
+let state=JSON.parse(localStorage.getItem('fitstate5')||'{}');
+
+function weekKey(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10);}
+function getWeek(){const wk=weekKey();if(!state[wk])state[wk]={dayChecks:PLAN.map(d=>new Array(d.exercises.length).fill(false)),completed:new Array(7).fill(false),extras:{}};if(!state[wk].extras)state[wk].extras={};return state[wk];}
+function todayKey(){return today.toISOString().slice(0,10);}
+function getTodayExtras(){const wk=getWeek();if(!wk.extras[todayKey()])wk.extras[todayKey()]=[];return wk.extras[todayKey()];}
+function save(){localStorage.setItem('fitstate5',JSON.stringify(state));}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='today')renderToday();
+  if(id==='plan')renderPlan();
+  if(id==='weight')renderWeight();
+}
+
+function openHowTo(name){
+  const g=GUIDES[name];if(!g)return;
+  const diag=DIAGRAMS[name]||'';
+  document.getElementById('howto-title').textContent=name;
+  const stepsHtml=g.steps.map((s,i)=>`<div class="step-row"><span class="step-num">${i+1}</span><span class="step-text">${s}</span></div>`).join('');
+  const mistakesHtml=g.mistakes.map(m=>`<div class="mistake-row"><span class="mistake-x">✕</span><span>${m}</span></div>`).join('');
+  document.getElementById('howto-body').innerHTML=`
+    ${diag?`<div class="diag-area">${diag}</div>`:''}
+    <div class="howto-body-inner">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:10px 12px;background:var(--bg3);border-radius:var(--radius-sm)">
+        <span style="font-size:22px;line-height:1">${g.icon}</span>
+        <div><div style="font-size:12px;font-weight:600;color:var(--text)">${g.primary}</div><div style="font-size:11px;color:var(--muted)">Also: ${g.secondary}</div></div>
+      </div>
+      <div class="steps-title">How to do it</div>
+      ${stepsHtml}
+      <div class="key-tip"><div class="key-tip-label">Key tip</div><div class="key-tip-text">${g.tip}</div></div>
+      <div class="mistakes-section"><div class="mistakes-label">Avoid these mistakes</div>${mistakesHtml}</div>
+    </div>`;
+  document.getElementById('howto-modal').classList.add('open');
+}
+function closeHowTo(e){if(e&&e.target!==document.getElementById('howto-modal'))return;document.getElementById('howto-modal').classList.remove('open');}
+
+function howtoBtn(name){
+  if(!GUIDES[name])return '';
+  return `<button class="howto-btn" onclick="openHowTo('${name.replace(/'/g,"\\'")}')">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2zm-1 14V8l6 4-6 4z"/></svg>How-to</button>`;
+}
+
+function logActivity(actId){
+  const act=ACTIVITIES.find(a=>a.id===actId);if(!act)return;
+  const extras=getTodayExtras();
+  extras.push({id:actId,name:act.name,icon:act.icon,cal:act.cal,time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})});
+  save();showToast(act.icon+' '+act.name+' logged!');renderToday();
+}
+function logCustomActivity(){
+  const nameEl=document.getElementById('custom-act-name');
+  const calEl=document.getElementById('custom-act-cal');
+  const name=nameEl.value.trim();const cal=parseInt(calEl.value)||0;
+  if(!name)return;
+  const extras=getTodayExtras();
+  extras.push({id:'custom_'+Date.now(),name,icon:'🏃',cal,time:new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})});
+  nameEl.value='';calEl.value='';save();showToast('🏃 '+name+' logged!');renderToday();
+}
+function removeExtra(idx){const extras=getTodayExtras();extras.splice(idx,1);save();renderToday();}
+
+function renderExtras(){
+  const extras=getTodayExtras();
+  const totalCal=extras.reduce((s,e)=>s+e.cal,0);
+  const counts={};extras.forEach(e=>counts[e.id]=(counts[e.id]||0)+1);
+  const gridHtml=ACTIVITIES.map(a=>{
+    const n=counts[a.id]||0;
+    return `<button class="act-btn${n>0?' logged':''}" onclick="logActivity('${a.id}')">
+      <span class="act-btn-icon">${a.icon}</span><span class="act-btn-name">${a.name}</span>
+      <span class="act-btn-cal">${a.cal} cal</span>${n>0?`<span class="act-btn-count">${n}</span>`:''}
+    </button>`;}).join('');
+  const loggedHtml=extras.map((e,i)=>`
+    <div class="act-logged-row">
+      <div class="act-logged-left"><span class="act-logged-icon">${e.icon}</span>
+        <div><div style="font-size:13px;font-weight:500;color:var(--text)">${e.name}</div>
+        <div style="font-size:11px;color:var(--muted)">${e.time}</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="act-logged-cal">${e.cal>0?'+'+e.cal+' cal':''}</span>
+        <button class="act-remove" onclick="removeExtra(${i})">✕</button>
+      </div>
+    </div>`).join('');
+  return `<div class="extras-section">
+    <div class="extras-header"><span class="extras-title">Extra activities</span>${totalCal>0?`<span class="extras-total">+${totalCal} cal bonus</span>`:''}</div>
+    <div class="activity-grid">${gridHtml}</div>
+    ${extras.length>0?`<div class="act-logged-list" style="margin-bottom:10px">${loggedHtml}</div>`:''}
+    <div class="custom-act-row">
+      <input id="custom-act-name" placeholder="Other activity..." type="text">
+      <input id="custom-act-cal" placeholder="cal" type="number" min="0" style="width:70px;flex:none" inputmode="numeric">
+      <button onclick="logCustomActivity()">+ Add</button>
+    </div>
+  </div>`;
+}
+
+function renderToday(){
+  const wk=getWeek();const dayData=PLAN[planIdx];const checks=wk.dayChecks[planIdx];
+  const doneCount=checks.filter(Boolean).length;const allDone=wk.completed[planIdx];
+  let streak=0;for(let i=planIdx;i>=0;i--){if(wk.completed[i])streak++;else break;}
+  document.getElementById('streak-badge').textContent=streak+' day streak';
+  const stripHtml=DAYS.map((d,i)=>{
+    const pi=i===0?6:i-1;const typ=wk.completed[pi]?PLAN[pi].type:'';const isToday=i===todayIdx;
+    let cls='day-pill';if(isToday)cls+=' today';
+    if(typ==='hotworx')cls+=' done-hotworx';else if(typ==='strength')cls+=' done-strength';else if(typ==='active')cls+=' done-active';
+    return `<div class="${cls}"><span class="d-name">${d.slice(0,1)}</span><div class="d-dot"></div></div>`;}).join('');
+  const weights=state.weights||[];
+  const lbs_lost=weights.length>0?Math.max(0,215-weights[weights.length-1].val):0;
+  const lbs_left=Math.max(0,25-lbs_lost);const pct=Math.min(100,(lbs_lost/25)*100);
+  const badgeClass=dayData.type==='hotworx'?'badge-hotworx':dayData.type==='strength'?'badge-strength':dayData.type==='active'?'badge-active':'badge-rest';
+  const badgeLabel=dayData.type==='hotworx'?'HOTWORX':dayData.type;
+  const exRows=dayData.exercises.map((ex,i)=>`
+    <div class="ex-row">
+      <div class="ex-check ${checks[i]?'checked':''}" onclick="toggleEx(${i})">
+        <svg viewBox="0 0 13 13" fill="none" stroke="#0e0f11" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 7 5 10 11 3"/></svg>
+      </div>
+      <div class="ex-info"><div class="ex-name ${checks[i]?'done-text':''}">${ex.name}</div><div class="ex-detail">${ex.detail}</div></div>
+      <div class="ex-actions">${ex.cal?`<span class="ex-cal">~${ex.cal} cal</span>`:''}${howtoBtn(ex.name)}</div>
+    </div>`).join('');
+  document.getElementById('page-today').innerHTML=`
+    <div class="week-strip">${stripHtml}</div>
+    <div class="stats-row">
+      <div class="stat-card accent-card"><div class="s-val">${lbs_lost.toFixed(1)}</div><div class="s-lbl">lbs lost</div></div>
+      <div class="stat-card"><div class="s-val">${lbs_left.toFixed(1)}</div><div class="s-lbl">lbs to goal</div></div>
+    </div>
+    <div class="progress-section">
+      <div class="prog-label"><span>Goal: 25 lbs</span><span>${pct.toFixed(0)}%</span></div>
+      <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+    </div>
+    <div class="today-card">
+      <div class="today-card-header">
+        <div><div style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em;">${DAYS[todayIdx]}</div>
+        <div class="t-title">${dayData.label}</div></div>
+        <span class="type-badge ${badgeClass}">${badgeLabel}</span>
+      </div>
+      ${dayData.hotworx?`<div class="hotworx-note">${dayData.hotworx}</div>`:''}
+      <div class="exercise-list">${exRows}</div>
+      <div style="padding:0 0 4px">
+        <div style="font-size:12px;color:var(--muted);text-align:center;padding:6px 0">${doneCount} of ${dayData.exercises.length} done</div>
+        <button class="complete-btn" onclick="markDayComplete()" ${allDone?'disabled':''}>${allDone?'Workout Complete!':'Mark Workout Complete'}</button>
+      </div>
+    </div>
+    ${renderExtras()}`;
+}
+function toggleEx(i){const wk=getWeek();wk.dayChecks[planIdx][i]=!wk.dayChecks[planIdx][i];save();renderToday();}
+function markDayComplete(){const wk=getWeek();wk.dayChecks[planIdx]=new Array(PLAN[planIdx].exercises.length).fill(true);wk.completed[planIdx]=true;save();showToast('Workout logged!');renderToday();}
+
+function renderPlan(){
+  const html=PLAN.map((d,i)=>{
+    const isToday=i===planIdx;
+    const badgeClass=d.type==='hotworx'?'badge-hotworx':d.type==='strength'?'badge-strength':d.type==='active'?'badge-active':'badge-rest';
+    const badgeLabel=d.type==='hotworx'?'HOTWORX':d.type;
+    const exHtml=d.exercises.map(ex=>`<div class="plan-ex"><span class="plan-ex-text"><strong>${ex.name}</strong> · ${ex.detail}</span>${howtoBtn(ex.name)}</div>`).join('');
+    return `<div class="plan-day-card" style="${isToday?'border-color:rgba(232,255,107,0.3)':''}">
+      <div class="plan-day-header" onclick="togglePlanDay(this)">
+        <div><div class="p-day">${d.day}${isToday?' · Today':''}</div><div class="p-title">${d.label}</div></div>
+        <div style="display:flex;align-items:center;gap:8px"><span class="type-badge ${badgeClass}">${badgeLabel}</span>
+        <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      ${d.hotworx?`<div class="hotworx-note" style="display:none">${d.hotworx}</div>`:''}
+      <div class="plan-exercises">${exHtml}</div>
+    </div>`;}).join('');
+  document.getElementById('page-plan').innerHTML=`<div class="section-title">Weekly plan</div>${html}`;
+}
+function togglePlanDay(header){
+  const card=header.parentElement;const exList=card.querySelector('.plan-exercises');const note=card.querySelector('.hotworx-note');const chev=header.querySelector('.chevron');
+  const open=exList.classList.toggle('open');chev.classList.toggle('open',open);if(note)note.style.display=open?'block':'none';
+}
+
+function renderWeight(){
+  const weights=state.weights||[];
+  const lbs_lost=weights.length>0?Math.max(0,215-weights[weights.length-1].val):0;
+  const lbs_left=Math.max(0,25-lbs_lost);const pct=Math.min(100,(lbs_lost/25)*100);
+  const totalWorkouts=Object.values(state).filter(v=>v&&v.completed).flatMap(v=>v.completed).filter(Boolean).length;
+  const wk=getWeek();const weekExtraCal=Object.values(wk.extras||{}).flat().reduce((s,e)=>s+e.cal,0);
+  const entriesHtml=weights.slice().reverse().map((w,i,arr)=>{
+    const prev=arr[i+1];let deltaHtml='';
+    if(prev){const d=(w.val-prev.val).toFixed(1);const cls=parseFloat(d)<=0?'delta-down':'delta-up';deltaHtml=`<span class="w-delta ${cls}">${parseFloat(d)>0?'+':''}${d}</span>`;}
+    return `<div class="weight-entry"><span class="w-date">${w.date}</span><div style="display:flex;align-items:center;gap:10px">${deltaHtml}<span class="w-val">${w.val} lbs</span></div></div>`;}).join('');
+  document.getElementById('page-weight').innerHTML=`
+    <div class="stats-row">
+      <div class="stat-card accent-card"><div class="s-val">${lbs_lost.toFixed(1)}</div><div class="s-lbl">lbs lost</div></div>
+      <div class="stat-card"><div class="s-val">${lbs_left.toFixed(1)}</div><div class="s-lbl">lbs to goal</div></div>
+      <div class="stat-card"><div class="s-val">${totalWorkouts}</div><div class="s-lbl">workouts done</div></div>
+      <div class="stat-card" style="background:rgba(192,132,252,0.07);border-color:rgba(192,132,252,0.2)"><div class="s-val" style="color:var(--extra)">${weekExtraCal.toLocaleString()}</div><div class="s-lbl">bonus cal this week</div></div>
+    </div>
+    <div class="progress-section" style="margin-bottom:24px">
+      <div class="prog-label"><span>Goal: 25 lbs lost</span><span>${pct.toFixed(0)}%</span></div>
+      <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+    </div>
+    <div class="section-title">Log weight</div>
+    <div class="weight-input-row">
+      <input type="number" id="w-input" placeholder="Enter weight (lbs)" step="0.1" min="100" max="300" inputmode="decimal">
+      <button onclick="logWeight()">Log</button>
+    </div>
+    <div class="section-title">History</div>
+    <div class="weight-entries">${entriesHtml||'<div style="color:var(--muted);font-size:13px;padding:8px 0">No entries yet — log your starting weight above.</div>'}</div>`;
+}
+function logWeight(){
+  const inp=document.getElementById('w-input');const v=parseFloat(inp.value);
+  if(!v||v<100||v>350){showToast('Enter a valid weight');return;}
+  if(!state.weights)state.weights=[];
+  const date=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  state.weights.push({date,val:v});inp.value='';save();showToast('Weight logged!');renderWeight();
+}
+
+renderToday();
+</script>
+</body>
+</html>
